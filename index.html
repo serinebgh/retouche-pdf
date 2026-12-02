@@ -1,472 +1,91 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Retouche PDF</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-/* VOICE: atelier de correction, calme et précis — l'outil d'abord
-   IDEA: une table de relecture : la page posée, un crayon rouge pour les corrections
-   PICTURE: la page PDF elle-même, chaque paragraphe éditable sur place et remis en page en direct
-   COLOUR and TYPE: table gris pierre, papier blanc, crayon rouge #d7263d ; Instrument Sans
-   LAYOUT: barre d'outils, pages à gauche, liste des paragraphes à droite ; empilé sur mobile */
-:root{color-scheme:light dark;--bg:light-dark(#e6e4df,#18191c);--panel:light-dark(#ffffff,#222428);--ink:light-dark(#17181b,#ecebe8);--mute:light-dark(#6a6c72,#9a9ca3);--line:light-dark(#dcdad4,#33363b);--red:#d7263d;--redsoft:light-dark(#fde8eb,#3a1c22);--field:light-dark(#f6f5f2,#1b1d20)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;height:100vh;display:flex;flex-direction:column}
-header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px max(2vw,14px);background:var(--panel);border-bottom:1px solid var(--line)}
-h1{font-size:20px;margin:0 12px 0 0;line-height:1.1;font-weight:700}
-h1 span{color:var(--red)}
-.fn{color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:28ch}
-.sp{flex:1}
-button,.btn{font:inherit;font-size:15px;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-button:hover,.btn:hover{border-color:var(--mute)}
-button:focus-visible,.btn:focus-within,textarea:focus-visible,input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
-.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
-.primary:hover{filter:brightness(1.08);border-color:var(--red)}
-.primary:disabled{opacity:.5;cursor:default}
-#file{position:absolute;opacity:0;width:1px;height:1px}
-.zoom{display:flex;gap:4px;align-items:center;font-size:14px;color:var(--mute)}
-.zoom button{width:40px;padding:0;justify-content:center}
-main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 400px;min-height:0}
-#view{overflow:auto;padding:28px 20px 60px;position:relative}
-#pages{display:flex;flex-direction:column;align-items:center;gap:22px}
-.page{position:relative;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12),0 8px 28px rgba(0,0,0,.14);flex:none;overflow:hidden}
-.page canvas{display:block;width:100%;height:100%}
-.lay{position:absolute;inset:0}
-.cv,.tx{position:absolute;pointer-events:none}
-.tx{white-space:pre;line-height:1}
-.blk{position:absolute;cursor:text;border-radius:2px;outline:1px solid transparent;transition:outline-color .12s}
-.blk:hover{outline-color:rgba(215,38,61,.55);background:rgba(215,38,61,.05)}
-.blk.mod{outline:1.5px dashed var(--red)}
-.blk.flash{animation:fl 1s}
-@keyframes fl{0%,60%{background:rgba(215,38,61,.22)}100%{background:transparent}}
-.ed{position:absolute;z-index:5;white-space:pre-wrap;overflow-wrap:break-word;outline:2px solid var(--red);box-shadow:0 0 0 6px rgba(215,38,61,.15);padding:0;cursor:text}
-.pw{position:absolute;left:0;right:0;bottom:0;background:var(--red);color:#fff;font-size:13px;padding:6px 10px;text-align:center;display:none;z-index:4}
-.pw.on{display:block}
-aside{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
-.ah{padding:14px 16px 10px;border-bottom:1px solid var(--line);display:grid;gap:10px}
-.ah strong{font-size:16px}
-.cnt{color:var(--mute);font-size:14px}
-.cnt b{color:var(--red)}
-.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-input[type=search]{flex:1;font:inherit;font-size:16px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink)}
-label.chk{font-size:14px;display:flex;gap:6px;align-items:center;color:var(--mute);cursor:pointer}
-label.chk input{width:18px;height:18px;accent-color:var(--red)}
-#list{overflow:auto;flex:1;padding:6px 10px 30px}
-.ph{padding:14px 6px 2px;font-weight:600;font-size:14px}
-.row{display:grid;grid-template-columns:34px minmax(0,1fr);gap:4px 8px;padding:10px 6px;border-bottom:1px solid var(--line)}
-.row .no{font-size:13px;color:var(--mute);padding-top:9px;text-align:right;font-variant-numeric:tabular-nums}
-.row textarea{font:inherit;font-size:16px;width:100%;resize:vertical;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);field-sizing:content;max-height:260px}
-.row.mod textarea{border-color:var(--red);background:var(--redsoft)}
-.row .acts{grid-column:2;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.row .acts button{min-height:30px;font-size:13px;padding:0 10px}
-.sty{grid-column:2;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-select{font:inherit;font-size:15px;min-height:36px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);max-width:100%}
-#gfam{flex:1;min-height:40px}
-.sty select{flex:1 1 140px}
-.sty input[type=number]{width:70px;font:inherit;font-size:15px;min-height:36px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink)}
-.sty button{min-height:36px;width:36px;padding:0;justify-content:center}
-.sty button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
-.sty button:disabled{opacity:.35;cursor:default}
-.sty input[type=color]{width:40px;height:36px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--field);cursor:pointer}
-.row .was{grid-column:2;font-size:13px;color:var(--mute);text-decoration:line-through;overflow-wrap:anywhere;white-space:pre-wrap}
-.row .was:empty{display:none}
-.empty{padding:30px 16px;color:var(--mute);text-align:center}
-#drop{position:fixed;inset:0;background:rgba(215,38,61,.12);border:3px dashed var(--red);display:none;place-items:center;font-size:24px;font-weight:600;color:var(--red);z-index:10;pointer-events:none}
-body.drag #drop{display:grid}
-#status{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:10px;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
-#status.show{opacity:1}
-.note{font-size:13px;color:var(--mute);text-align:center;margin:0 auto 14px;max-width:70ch}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 42vh}aside{border-left:0;border-top:1px solid var(--line)}body{height:100dvh}}
-@media(max-width:600px){h1{font-size:18px}.fn{display:none}#view{padding:16px 8px 40px}}
-@media(prefers-reduced-motion:reduce){.blk.flash{animation:none}}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Modifier le texte d'un PDF directement dans le navigateur.">
+  <title>Retouche PDF</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<header>
-  <h1>Retouche <span>PDF</span></h1>
-  <label class="btn" for="file">Ouvrir un PDF<input type="file" id="file" accept="application/pdf,.pdf"></label>
-  <span class="fn" id="fn">Chargement…</span>
-  <span class="sp"></span>
-  <label class="chk" title="Quand un paragraphe gagne ou perd des lignes, le texte en dessous se décale"><input type="checkbox" id="shift" checked> Décaler le texte en dessous</label>
-  <div class="zoom"><button id="zo" aria-label="Dézoomer">−</button><span id="zv">100 %</span><button id="zi" aria-label="Zoomer">+</button></div>
-  <button class="primary" id="save" disabled>Enregistrer le PDF</button>
-</header>
-<main>
-  <div id="view">
-    <p class="note">Clique sur un paragraphe pour le réécrire : le texte revient à la ligne tout seul et la suite de la page se décale. Entrée = nouvelle ligne, Ctrl+Entrée ou clic ailleurs = valider, Échap = annuler.</p>
-    <div id="pages"></div>
-  </div>
-  <aside>
-    <div class="ah">
-      <div><strong>Paragraphes</strong> <span class="cnt" id="cnt"></span></div>
-      <div class="tools">
-        <input type="search" id="q" placeholder="Chercher…" aria-label="Chercher un texte">
-        <label class="chk"><input type="checkbox" id="onlyMod"> Modifiés</label>
-      </div>
-      <div class="tools"><select class="fam" id="gfam" aria-label="Police de tout le document"><option value="">Changer la police de tout le document…</option></select></div>
-      <div class="tools"><button id="addFont">Importer une police (.ttf, .otf)</button><button id="resetAll">Tout rétablir</button><input type="file" id="ffile" accept=".ttf,.otf,.woff,font/ttf,font/otf" hidden></div>
+  <header class="toolbar">
+    <h1 class="toolbar__title">Retouche <span>PDF</span></h1>
+
+    <label class="button" for="file-input">
+      Ouvrir un PDF
+      <input type="file" id="file-input" class="visually-hidden" accept="application/pdf,.pdf">
+    </label>
+    <span class="toolbar__file-name" id="file-name">Chargement…</span>
+
+    <span class="toolbar__spacer"></span>
+
+    <label class="checkbox" title="Quand un paragraphe gagne ou perd des lignes, le texte en dessous se décale">
+      <input type="checkbox" id="shift-below" checked>
+      Décaler le texte en dessous
+    </label>
+
+    <div class="zoom">
+      <button type="button" class="button" id="zoom-out" aria-label="Dézoomer">−</button>
+      <span id="zoom-level">100 %</span>
+      <button type="button" class="button" id="zoom-in" aria-label="Zoomer">+</button>
     </div>
-    <div id="list"><div class="empty">Ouvre un PDF pour voir son texte.</div></div>
-  </aside>
-</main>
-<div id="drop">Dépose ton PDF ici</div>
-<div id="status" role="status"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
-<script src="https://unpkg.com/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js"></script>
-<script>
-{
-const $=s=>document.querySelector(s);
-const pagesEl=$('#pages'),listEl=$('#list'),view=$('#view');
-let bytes=null,fname='document.pdf',pdf=null,blocks=[],pages={},scale=1.3,dl=null,stT,MF=null;
-const FK=[['Helvetica','HelveticaBold','HelveticaOblique','HelveticaBoldOblique'],['TimesRoman','TimesRomanBold','TimesRomanItalic','TimesRomanBoldItalic'],['Courier','CourierBold','CourierOblique','CourierBoldOblique']];
-const CSSF=["Helvetica,Arial,sans-serif","'Times New Roman',Times,serif","'Courier New',Courier,monospace"];
-const STD=['Helvetica (Arial)','Times','Courier'];
-const CUSTOM=[];let MD=null,pendingFont=null;
-const isCus=f=>typeof f==='string';
-const fkOf=b=>isCus(b.fam)?b.fam:FK[b.fam][(b.bold?1:0)+(b.ital?2:0)];
-const fontCss=f=>isCus(f)?`'Pdf${f}',sans-serif`:CSSF[f];
-const styKey=o=>[o.fam,o.bold,o.ital,o.size,o.fg.join()].join('|');
-const lead=b=>b.lead0*b.size/b.size0;
-const hex=c=>'#'+c.map(v=>v.toString(16).padStart(2,'0')).join('');
-const unhex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
-const fontOpts=()=>STD.map((n,i)=>`<option value="${i}">${n}</option>`).join('')+CUSTOM.map(c=>`<option value="${c.key}">${esc(c.name)}</option>`).join('')+'<option value="__add">Importer une police…</option>';
-pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-$('#gfam').insertAdjacentHTML('beforeend',fontOpts());
-try{window.claude&&claude.use&&claude.use('downloads').then(d=>dl=d).catch(()=>{})}catch(e){}
 
-function status(t,ms){const s=$('#status');s.textContent=t;s.classList.add('show');clearTimeout(stT);if(ms)stT=setTimeout(()=>s.classList.remove('show'),ms)}
-const isMod=b=>b.text!==b.orig||styKey(b)!==b.ostyle;
-const rgbCss=c=>`rgb(${c[0]},${c[1]},${c[2]})`;
-const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const shiftOn=()=>$('#shift').checked;
+    <button type="button" class="button button--primary" id="save-button" disabled>Enregistrer le PDF</button>
+  </header>
 
-/* ---------- métriques des polices (identiques à l'export) ---------- */
-async function initMetrics(){if(MF)return;MF={};MD=await PDFLib.PDFDocument.create();try{MD.registerFontkit(fontkit)}catch(e){}for(const r of FK)for(const k of r)MF[k]=await MD.embedFont(PDFLib.StandardFonts[k])}
-async function addFont(file){
-  try{
-    await initMetrics();const buf=new Uint8Array(await file.arrayBuffer()),key='U'+CUSTOM.length;
-    MF[key]=await MD.embedFont(buf.slice(),{subset:false});
-    const ff=new FontFace('Pdf'+key,buf.slice());await ff.load();document.fonts.add(ff);
-    CUSTOM.push({key,name:file.name.replace(/\.(ttf|otf|woff2?)$/i,''),bytes:buf});
-    document.querySelectorAll('select.fam').forEach(s=>{const v=s.value;s.innerHTML=(s.id==='gfam'?'<option value="">Changer la police de tout le document…</option>':'')+fontOpts();s.value=v==='__add'?'':v});
-    status('Police ajoutée : '+CUSTOM[CUSTOM.length-1].name,2500);return key;
-  }catch(e){status('Police illisible ('+(e.message||e)+')',4000);return null}
-}
-const okC={};
-function clean(t,k){const c=okC[k]||(okC[k]={});return Array.from(t.replace(/\t/g,' ')).map(ch=>{if(c[ch]===undefined){try{MF[k].encodeText(ch);c[ch]=true}catch(e){c[ch]=false}}return c[ch]?ch:'?'}).join('')}
-const W=(t,k,s)=>MF[k].widthOfTextAtSize(t,s);
+  <main class="workspace">
+    <section class="viewer" id="viewer" aria-label="Pages du document">
+      <p class="viewer__hint">
+        Clique sur un paragraphe pour le réécrire : le texte revient à la ligne tout seul et la suite de la page se décale.
+        Entrée = nouvelle ligne, Ctrl+Entrée ou clic ailleurs = valider, Échap = annuler.
+      </p>
+      <div class="pages" id="pages"></div>
+    </section>
 
-/* ---------- ouverture ---------- */
-async function openBytes(b,name){
-  bytes=b;fname=name;$('#fn').textContent=name;status('Lecture du PDF…');
-  try{await initMetrics();pdf=await pdfjsLib.getDocument({data:bytes.slice()}).promise}
-  catch(e){status('Impossible de lire ce PDF ('+(e.message||e)+')',5000);return}
-  await renderAll({});$('#save').disabled=false;
-  status(blocks.length?`${pdf.numPages} page(s), ${blocks.length} paragraphes trouvés`:'Aucun texte trouvé : PDF scanné (image) ?',blocks.length?2500:6000);
-}
-async function renderAll(keep){
-  pagesEl.innerHTML='';blocks=[];pages={};
-  for(let p=1;p<=pdf.numPages;p++){status(`Page ${p}/${pdf.numPages}…`);await renderPage(p,keep)}
-  $('#zv').textContent=Math.round(scale/1.3*100)+' %';
-  renderList();
-}
+    <aside class="sidebar">
+      <div class="sidebar__header">
+        <div>
+          <strong class="sidebar__title">Paragraphes</strong>
+          <span class="counter" id="counter"></span>
+        </div>
 
-async function renderPage(p,keep){
-  const page=await pdf.getPage(p),vp=page.getViewport({scale}),dpr=Math.min(window.devicePixelRatio||1,2);
-  const wrap=document.createElement('div');wrap.className='page';wrap.style.width=vp.width+'px';wrap.style.height=vp.height+'px';
-  const cv=document.createElement('canvas');cv.width=Math.floor(vp.width*dpr);cv.height=Math.floor(vp.height*dpr);
-  const ctx=cv.getContext('2d',{willReadFrequently:true});
-  await page.render({canvasContext:ctx,viewport:vp,transform:dpr!==1?[dpr,0,0,dpr,0,0]:null}).promise;
-  const layer=document.createElement('div');layer.className='lay';
-  const warn=document.createElement('div');warn.className='pw';warn.textContent='Le texte dépasse en bas de cette page : raccourcis ou décoche « Décaler ».';
-  wrap.append(cv,layer,warn);pagesEl.append(wrap);
-  const tc=await page.getTextContent();
-  // 1. morceaux de texte horizontaux
-  const its=tc.items.filter(i=>i.str&&i.str.trim()).map(i=>{const[a,b,c,d,e,f]=i.transform;return{s:i.str,x:e,y:f,w:i.width,size:Math.hypot(c,d)||Math.hypot(a,b)||10,font:i.fontName,flat:Math.abs(b)<.01*Math.abs(a)&&a>0}}).filter(i=>i.flat);
-  // 2. lignes
-  const rows=[];
-  for(const it of its){let r=rows.find(r=>Math.abs(r.y-it.y)<Math.max(r.size,it.size)*.45);if(!r){r={y:it.y,size:it.size,items:[]};rows.push(r)}r.items.push(it)}
-  const ls=[];
-  for(const r of rows){
-    r.items.sort((a,b)=>a.x-b.x);let seg=null;
-    const push=()=>{seg.text=seg.text.trim();if(seg.text)ls.push(seg);seg=null};
-    for(const it of r.items){
-      if(seg&&it.x-(seg.x+seg.w)>Math.max(seg.size,it.size)*1.6)push();
-      if(!seg)seg={x:it.x,y:it.y,w:0,size:it.size,font:it.font,text:''};
-      else{const g=it.x-(seg.x+seg.w);if(g>seg.size*.12&&!/\s$/.test(seg.text)&&!/^\s/.test(it.s))seg.text+=' '}
-      seg.text+=it.s;seg.w=Math.max(seg.w,it.x+it.w-seg.x);
-      if(it.size>seg.size+.01){seg.size=it.size;seg.y=it.y;seg.font=it.font}
-    }
-    if(seg)push();
-  }
-  for(const L of ls){
-    const st=tc.styles[L.font]||{};let fn='';
-    try{if(page.commonObjs.has(L.font))fn=page.commonObjs.get(L.font).name||''}catch(e){}
-    const ff=(fn+' '+(st.fontFamily||'')).toLowerCase(),fl=fn.toLowerCase();
-    L.family=/courier|mono|consol/.test(ff)?2:(/times|garamond|georgia|cambria|minion|book|serif/.test(ff)&&!/sans/.test(ff))?1:0;
-    L.bold=/bold|black|heavy|semibold|demi/.test(fl);L.ital=/italic|oblique/.test(fl);
-    sample(L,vp,ctx,dpr);
-  }
-  // 3. paragraphes
-  const[vx0,vy0,vx1,vy1]=page.view;
-  const P={p,vp,wrap,layer,warn,y0:vy0,blocks:[]};pages[p]=P;
-  const colR=ls.length?Math.max(...ls.map(l=>l.x+l.w)):vx1-40,minL=ls.length?Math.min(...ls.map(l=>l.x)):vx0+40,mid=(vx0+vx1)/2;
-  ls.sort((a,b)=>b.y-a.y||a.x-b.x);
-  const bl=[];
-  for(const L of ls){
-    let best=null;
-    for(const b of bl){
-      const last=b.lines[b.lines.length-1],s=last.size;
-      if(Math.abs(L.size-s)>s*.12||L.bold!==last.bold||L.family!==last.family)continue;
-      const g=last.y-L.y;if(g<s*.9||g>s*1.75)continue;
-      if(b.lines.length>1&&Math.abs(g-b.lead)>b.lead*.2)continue;
-      const left=Math.abs(L.x-b.lines[b.lines.length>1?1:0].x)<s*.8;
-      const indent=b.lines.length===1&&last.x-L.x>s*.8&&last.x-L.x<s*4;
-      const cen=Math.abs((L.x+L.w/2)-(last.x+last.w/2))<s&&L.x<last.x+last.w&&last.x<L.x+L.w;
-      if(left||indent||cen){best=b;break}
-    }
-    if(best){if(best.lines.length===1)best.lead=best.lines[0].y-L.y;best.lines.push(L)}
-    else bl.push({lines:[L],lead:L.size*1.2});
-  }
-  bl.forEach((b,i)=>{
-    const n=b.lines.length,F=b.lines[0],s=F.size,lefts=b.lines.map(l=>l.x),rights=b.lines.map(l=>l.x+l.w);
-    const spread=a=>Math.max(...a)-Math.min(...a);
-    const rest=n>1?lefts.slice(1):lefts;
-    Object.assign(b,{id:`${p}-${i+1}`,page:p,size:s,size0:s,lead0:b.lead,fam:F.family,bold:F.bold,ital:F.ital,bg:F.bg,fg:F.fg.slice(),
-      x0:Math.min(...rest),right:Math.max(...rights),cx:b.lines.reduce((a,l)=>a+l.x+l.w/2,0)/n,
-      top:F.y+.95*s,bottom:b.lines[n-1].y-.3*s,align:'left',indent:0});
-    b.indent=n>1&&F.x-b.x0>s*.8?F.x-b.x0:0;
-    if(n>1&&spread(rest.concat(b.indent?[]:[F.x]))>s*.8)b.align=spread(rights)<s*.8?'right':'center';
-    else if(n>2&&spread(rights.slice(0,-1))<s*.5)b.align='justify';
-    if(n===1&&Math.abs(F.x+F.w/2-mid)<s*1.5&&F.x-minL>s*3)b.align='center';
-    b.maxW=n>1?b.right-b.x0:b.align==='center'?Math.max(F.w,(vx1-vx0)-2*(minL-vx0)):Math.max(F.w,Math.min(colR,vx1-36)-F.x);
-    // texte d'origine : vrai retour à la ligne si le mot suivant aurait tenu sur la ligne
-    let t=F.text;const k0=fkOf(b);
-    for(let j=1;j<n;j++){
-      const pv=b.lines[j-1],cu=b.lines[j],fw=cu.text.split(' ')[0];
-      const ratio=pv.w/Math.max(1,W(clean(pv.text,k0),k0,pv.size));
-      const fits=pv.x+pv.w+ratio*W(' '+clean(fw,k0),k0,pv.size)<=b.right+s*.3;
-      if(fits)t+='\n'+cu.text;
-      else if(/[a-zà-ÿ]-$/i.test(pv.text)&&/^[a-zà-ÿ]/.test(cu.text))t=t.slice(0,-1)+cu.text;
-      else t+=' '+cu.text;
-    }
-    if(n>1&&t.split('\n').length===n&&b.align==='left')b.maxW=Math.max(b.maxW,Math.min(colR,vx1-36)-b.x0);
-    b.orig=t;b.ostyle=styKey(b);b.o={fam:b.fam,bold:b.bold,ital:b.ital,size:b.size,fg:b.fg.slice()};b.text=t;
-    if(keep[b.id])Object.assign(b,keep[b.id]);
-    P.blocks.push(b);blocks.push(b);
-  });
-  drawPage(p);
-}
+        <div class="sidebar__row">
+          <input type="search" class="field" id="search" placeholder="Chercher…" aria-label="Chercher un texte">
+          <label class="checkbox">
+            <input type="checkbox" id="only-modified">
+            Modifiés
+          </label>
+        </div>
 
-function sample(L,vp,ctx,dpr){
-  const r=vp.convertToViewportRectangle([L.x,L.y-.25*L.size,L.x+L.w,L.y+.92*L.size]);
-  const x1=Math.min(r[0],r[2]),y1=Math.min(r[1],r[3]),x2=Math.max(r[0],r[2]),y2=Math.max(r[1],r[3]);
-  try{
-    const X=Math.max(0,Math.floor(x1*dpr)),Y=Math.max(0,Math.floor(y1*dpr)),Wd=Math.max(1,Math.min(ctx.canvas.width-X,Math.ceil((x2-x1)*dpr))),H=Math.max(1,Math.min(ctx.canvas.height-Y,Math.ceil((y2-y1)*dpr)));
-    const d=ctx.getImageData(X,Y,Wd,H).data,edge=[];
-    for(let i=0;i<Wd;i++)edge.push(i,(H-1)*Wd+i);for(let j=0;j<H;j++)edge.push(j*Wd,j*Wd+Wd-1);
-    const lum=i=>d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11;
-    edge.sort((a,b)=>lum(a)-lum(b));const m=edge[Math.floor(edge.length*.75)];
-    L.bg=[d[m*4],d[m*4+1],d[m*4+2]];
-    let best=0,bi=0;for(let i=0;i<Wd*H;i+=2){const dd=Math.abs(d[i*4]-L.bg[0])+Math.abs(d[i*4+1]-L.bg[1])+Math.abs(d[i*4+2]-L.bg[2]);if(dd>best){best=dd;bi=i}}
-    L.fg=best>60?[d[bi*4],d[bi*4+1],d[bi*4+2]]:[0,0,0];
-  }catch(e){L.bg=[255,255,255];L.fg=[0,0,0]}
-}
+        <div class="sidebar__row">
+          <select class="field font-select" id="global-font" aria-label="Police de tout le document">
+            <option value="">Changer la police de tout le document…</option>
+          </select>
+        </div>
 
-/* ---------- mise en page (même calcul pour l'aperçu et l'export) ---------- */
-function wrapBlock(b){
-  const s=b.size,k=fkOf(b),sp=W(' ',k,s),out=[];
-  b.text.split('\n').forEach(para=>{
-    const words=clean(para,k).split(/ +/).filter(Boolean);
-    if(!words.length){out.push({t:'',w:0,last:true});return}
-    let cur='',cw=0;
-    const avail=()=>b.maxW-(out.length===0?b.indent:0)+.01;
-    for(const w of words){const ww=W(w,k,s);
-      if(!cur){cur=w;cw=ww}
-      else if(cw+sp+ww>avail()){out.push({t:cur,w:cw,last:false});cur=w;cw=ww}
-      else{cur+=' '+w;cw+=sp+ww}}
-    out.push({t:cur,w:cw,last:true});
-  });
-  return b.text.trim()?out:[];
-}
-function layoutPage(p){
-  const P=pages[p],bs=P.blocks.slice().sort((a,b)=>b.top-a.top),covers=[],texts=[];let over=false;
-  for(const b of bs){
-    let near=null;
-    if(shiftOn())for(const a of bs){if(a===b)break;if(a.bottom>=b.top-b.size*.25&&a.x0<b.x0+b.maxW&&b.x0<a.x0+a.maxW&&(!near||a.bottom<near.bottom))near=a}
-    b.off=near?near.off+near.dy:0;
-    const mod=isMod(b),nl=mod?wrapBlock(b):null,ld=lead(b),k=fkOf(b),cus=isCus(b.fam);
-    b.dy=mod&&shiftOn()?nl.length*ld-b.lines.length*b.lead0:0;
-    const y1=b.lines[0].y-b.off,s=b.size;
-    if(mod||Math.abs(b.off)>.01){
-      for(const l of b.lines)covers.push({x:l.x-1.5,y:l.y-.3*l.size,w:l.w+3,h:l.size*1.27,c:b.bg});
-      const base={fk:k,c:b.fg,fam:b.fam,bold:!cus&&b.bold,ital:!cus&&b.ital};
-      if(mod)nl.forEach((ln,i)=>{if(!ln.t)return;
-        let x=b.x0+(i===0?b.indent:0),jw=0;
-        if(b.align==='center')x=b.cx-ln.w/2;else if(b.align==='right')x=b.right-ln.w;
-        else if(b.align==='justify'&&!ln.last&&ln.t.includes(' '))jw=b.right-x;
-        texts.push({...base,x,y:y1-i*ld,t:ln.t,s,jw})});
-      else for(const l of b.lines)texts.push({...base,x:l.x,y:l.y-b.off,t:clean(l.text,k),s:l.size,jw:0});
-    }
-    const nLines=mod?Math.max(nl.length,1):b.lines.length,ldx=mod?ld:b.lead0;
-    const w=mod?Math.max(b.right-b.x0,...nl.map(l=>l.w)):b.right-b.x0;
-    b.ext={x:Math.min(b.x0,b.lines[0].x)-2,y:y1-(nLines-1)*ldx-.3*s,w:w+4,h:(nLines-1)*ldx+1.25*s};
-    if(b.align==='center')b.ext.x=b.cx-w/2-2;
-    if(texts.some(t=>t.y<P.y0+6))over=true;
-  }
-  return{covers,texts,over};
-}
-function vrect(vp,x,y,w,h){const r=vp.convertToViewportRectangle([x,y,x+w,y+h]);return[Math.min(r[0],r[2]),Math.min(r[1],r[3]),Math.abs(r[2]-r[0]),Math.abs(r[3]-r[1])]}
-function drawPage(p){
-  const P=pages[p],vp=P.vp,L=layoutPage(p);let h='';
-  for(const c of L.covers){const[x,y,w,hh]=vrect(vp,c.x,c.y,c.w,c.h);h+=`<div class="cv" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px;background:${rgbCss(c.c)}"></div>`}
-  for(const t of L.texts){const[x,y]=vp.convertToViewportPoint(t.x,t.y),fs=t.s*scale;
-    h+=`<div class="tx" style="left:${x}px;top:${y-fs*.85}px;font-size:${fs}px;font-family:${fontCss(t.fam)};font-weight:${t.bold?700:400};font-style:${t.ital?'italic':'normal'};color:${rgbCss(t.c)};${t.jw?`width:${t.jw*scale}px;text-align:justify;text-align-last:justify;white-space:normal`:''}">${esc(t.t)}</div>`}
-  for(const b of P.blocks){const[x,y,w,hh]=vrect(vp,b.ext.x,b.ext.y,b.ext.w,b.ext.h);h+=`<div class="blk${isMod(b)?' mod':''}" data-id="${b.id}" title="Cliquer pour modifier" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px"></div>`}
-  P.layer.innerHTML=h;P.warn.classList.toggle('on',L.over);
-}
-const redrawAll=()=>Object.keys(pages).forEach(p=>drawPage(+p));
+        <div class="sidebar__row">
+          <button type="button" class="button" id="import-font">Importer une police (.ttf, .otf)</button>
+          <button type="button" class="button" id="reset-all">Tout rétablir</button>
+          <input type="file" id="font-input" accept=".ttf,.otf,.woff,font/ttf,font/otf" hidden>
+        </div>
+      </div>
 
-/* ---------- édition sur la page ---------- */
-const byId=id=>blocks.find(b=>b.id===id);
-pagesEl.addEventListener('click',e=>{const el=e.target.closest('.blk');if(el)startEdit(byId(el.dataset.id))});
-function startEdit(b){
-  const P=pages[b.page],vp=P.vp,fs=b.size*scale,lh=lead(b)*scale;
-  const[x,y]=vp.convertToViewportPoint(b.x0,b.lines[0].y-b.off);
-  const ed=document.createElement('div');ed.className='ed';
-  const wpx=Math.max(b.maxW,b.right-b.x0)*scale;
-  Object.assign(ed.style,{left:(b.align==='center'?vp.convertToViewportPoint(b.cx,0)[0]-wpx/2:b.align==='right'?vp.convertToViewportPoint(b.right,0)[0]-wpx:x)+'px',top:(y-fs*.85-(lh-fs)/2)+'px',width:wpx+2+'px',
-    fontSize:fs+'px',lineHeight:lh+'px',fontFamily:fontCss(b.fam),fontWeight:b.bold&&!isCus(b.fam)?700:400,fontStyle:b.ital&&!isCus(b.fam)?'italic':'normal',
-    background:rgbCss(b.bg),color:rgbCss(b.fg),textAlign:b.align,textIndent:(b.indent*scale)+'px'});
-  ed.textContent=b.text;
-  try{ed.contentEditable='plaintext-only'}catch(e){}if(ed.contentEditable!=='plaintext-only')ed.contentEditable='true';
-  P.wrap.append(ed);ed.focus();
-  const r=document.createRange();r.selectNodeContents(ed);r.collapse(false);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);
-  const before=b.text;let ended=false;
-  const row=listEl.querySelector(`[data-id="${b.id}"]`);row&&row.scrollIntoView({block:'nearest'});
-  const sync=()=>{b.text=ed.innerText.replace(/\n$/,'');drawPage(b.page);updateRow(b);count()};
-  const end=cancel=>{if(ended)return;ended=true;if(cancel)b.text=before;else b.text=ed.innerText.replace(/\n$/,'');ed.remove();drawPage(b.page);updateRow(b);count();filter()};
-  ed.addEventListener('input',sync);
-  ed.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();end(true)}if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();end(false)}});
-  ed.addEventListener('blur',()=>end(false));
-}
+      <div class="paragraph-list" id="paragraph-list">
+        <p class="paragraph-list__empty">Ouvre un PDF pour voir son texte.</p>
+      </div>
+    </aside>
+  </main>
 
-/* ---------- liste ---------- */
-function renderList(){
-  if(!blocks.length){listEl.innerHTML='<div class="empty">Aucun texte modifiable dans ce PDF. S\'il est scanné, il faut d\'abord un OCR.</div>';count();return}
-  let cur=0;
-  listEl.innerHTML=blocks.map((b,i)=>(b.page!==cur?(cur=b.page,`<div class="ph">Page ${b.page}</div>`):'')+
-    `<div class="row" data-id="${b.id}"><div class="no">${i+1}</div><textarea rows="1" aria-label="Paragraphe ${i+1}">${esc(b.text)}</textarea><div class="was"></div><div class="sty"><select class="fam" data-s="fam" aria-label="Police">${fontOpts()}</select><input type="number" data-s="size" min="4" max="144" step="0.5" aria-label="Taille"><button data-s="bold" aria-label="Gras"><b>G</b></button><button data-s="ital" aria-label="Italique"><i>I</i></button><input type="color" data-s="fg" aria-label="Couleur du texte"></div><div class="acts"><button data-a="go">Voir</button><button data-a="del">Effacer</button><button data-a="undo">Rétablir</button></div></div>`).join('');
-  blocks.forEach(updateRow);filter();count();
-}
-function updateRow(b){
-  const row=listEl.querySelector(`[data-id="${b.id}"]`);if(!row)return;
-  const ta=row.querySelector('textarea');if(document.activeElement!==ta)ta.value=b.text;
-  row.classList.toggle('mod',isMod(b));row.querySelector('.was').textContent=b.text!==b.orig?b.orig:'';
-  const q=s=>row.querySelector(`[data-s=${s}]`);
-  q('fam').value=String(b.fam);const sz=q('size');if(document.activeElement!==sz)sz.value=Math.round(b.size*10)/10;
-  for(const s of['bold','ital']){q(s).setAttribute('aria-pressed',!!b[s]);q(s).disabled=isCus(b.fam)}
-  q('fg').value=hex(b.fg);
-  row.querySelector('[data-a=undo]').hidden=!isMod(b);
-}
-function count(){const n=blocks.filter(isMod).length;$('#cnt').innerHTML=blocks.length?`${blocks.length} · <b>${n}</b> modifié${n>1?'s':''}`:''}
-function filter(){const q=$('#q').value.trim().toLowerCase(),om=$('#onlyMod').checked;
-  for(const b of blocks){const row=listEl.querySelector(`[data-id="${b.id}"]`);if(row)row.hidden=(q&&!(b.text+' '+b.orig).toLowerCase().includes(q))||(om&&!isMod(b))}}
-function flash(b){const el=pages[b.page].layer.querySelector(`[data-id="${b.id}"]`);if(!el)return;el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
-const refresh=b=>{drawPage(b.page);updateRow(b);count()};
-async function setStyle(b,s,v){
-  if(s==='fam'){if(v==='__add'){pendingFont=[b];$('#ffile').click();updateRow(b);return}b.fam=/^\d$/.test(v)?+v:v}
-  else if(s==='size'){const n=parseFloat(v);if(!(n>=4&&n<=144))return;b.size=n}
-  else if(s==='fg')b.fg=unhex(v);
-  refresh(b);
-}
-listEl.addEventListener('input',e=>{const row=e.target.closest('.row');if(!row)return;const b=byId(row.dataset.id);
-  const s=e.target.dataset.s;if(s){if(s!=='fam')setStyle(b,s,e.target.value);return}
-  b.text=e.target.value;refresh(b)});
-listEl.addEventListener('change',e=>{const s=e.target.dataset&&e.target.dataset.s;if(s==='fam')setStyle(byId(e.target.closest('.row').dataset.id),'fam',e.target.value)});
-$('#ffile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';const tg=pendingFont;pendingFont=null;if(!f)return;const k=await addFont(f);if(!k)return;
-  (tg||[]).forEach(b=>{b.fam=k});if(tg){redrawAll();tg.forEach(updateRow);count()}});
-$('#addFont').addEventListener('click',()=>{pendingFont=null;$('#ffile').click()});
-$('#gfam').addEventListener('change',e=>{const v=e.target.value;if(!v)return;
-  if(v==='__add'){pendingFont=blocks.slice();$('#ffile').click()}
-  else{blocks.forEach(b=>{b.fam=/^\d$/.test(v)?+v:v});redrawAll();blocks.forEach(updateRow);count();status('Police appliquée à tout le document',2500)}
-  e.target.value=''});
-listEl.addEventListener('focusin',e=>{if(e.target.tagName==='TEXTAREA')flash(byId(e.target.closest('.row').dataset.id))});
-listEl.addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;const b=byId(bt.closest('.row').dataset.id);
-  if(bt.dataset.s){b[bt.dataset.s]=!b[bt.dataset.s];return refresh(b)}
-  if(bt.dataset.a==='go')return flash(b);
-  if(bt.dataset.a==='del')b.text='';else{b.text=b.orig;Object.assign(b,b.o,{fg:b.o.fg.slice()})}
-  refresh(b);filter()});
-$('#q').addEventListener('input',filter);$('#onlyMod').addEventListener('change',filter);
-$('#shift').addEventListener('change',redrawAll);
-$('#resetAll').addEventListener('click',()=>{blocks.forEach(b=>{b.text=b.orig;Object.assign(b,b.o,{fg:b.o.fg.slice()});updateRow(b)});redrawAll();count();filter()});
+  <div class="drop-overlay">Dépose ton PDF ici</div>
+  <div class="toast" id="toast" role="status"></div>
 
-async function zoom(f){if(!pdf)return;const keep={};blocks.forEach(b=>{if(isMod(b))keep[b.id]={text:b.text,fam:b.fam,bold:b.bold,ital:b.ital,size:b.size,fg:b.fg}});const top=view.scrollTop/view.scrollHeight;scale=Math.min(4,Math.max(.5,scale*f));await renderAll(keep);view.scrollTop=top*view.scrollHeight;status('',1)}
-$('#zi').onclick=()=>zoom(1.2);$('#zo').onclick=()=>zoom(1/1.2);
-
-$('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(f)openBytes(new Uint8Array(await f.arrayBuffer()),f.name);e.target.value=''});
-let dc=0;
-addEventListener('dragenter',e=>{e.preventDefault();dc++;document.body.classList.add('drag')});
-addEventListener('dragleave',()=>{if(--dc<=0){dc=0;document.body.classList.remove('drag')}});
-addEventListener('dragover',e=>e.preventDefault());
-addEventListener('drop',async e=>{e.preventDefault();dc=0;document.body.classList.remove('drag');const f=[...e.dataTransfer.files].find(f=>/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name));if(f)openBytes(new Uint8Array(await f.arrayBuffer()),f.name);else status('Dépose un fichier .pdf',2500)});
-
-/* ---------- export ---------- */
-async function buildPdf(){
-  const{PDFDocument,StandardFonts,rgb}=PDFLib;
-  const doc=await PDFDocument.load(bytes.slice(),{ignoreEncryption:true});
-  const pg=doc.getPages(),cache={},c3=a=>rgb(a[0]/255,a[1]/255,a[2]/255);
-  if(CUSTOM.length)doc.registerFontkit(fontkit);
-  const font=async k=>cache[k]||(cache[k]=await(k[0]==='U'&&!StandardFonts[k]?doc.embedFont(CUSTOM.find(c=>c.key===k).bytes.slice(),{subset:false}):doc.embedFont(StandardFonts[k])));
-  let over=[];
-  for(const p of Object.keys(pages)){
-    const L=layoutPage(+p),page=pg[p-1];if(L.over)over.push(p);
-    for(const c of L.covers)page.drawRectangle({x:c.x,y:c.y,width:c.w,height:c.h,color:c3(c.c)});
-    for(const t of L.texts){const f=await font(t.fk);
-      if(t.jw){const ws=t.t.split(' '),tot=ws.reduce((a,w)=>a+f.widthOfTextAtSize(w,t.s),0),gap=(t.jw-tot)/(ws.length-1);let x=t.x;
-        for(const w of ws){page.drawText(w,{x,y:t.y,size:t.s,font:f,color:c3(t.c)});x+=f.widthOfTextAtSize(w,t.s)+gap}}
-      else page.drawText(t.t,{x:t.x,y:t.y,size:t.s,font:f,color:c3(t.c)});}
-  }
-  return{out:await doc.save(),over};
-}
-$('#save').addEventListener('click',async()=>{
-  if(!bytes)return;const bt=$('#save');bt.disabled=true;status('Création du PDF…');
-  try{
-    const{out,over}=await buildPdf(),name=fname.replace(/\.pdf$/i,'')+'_modifie.pdf',warn=over.length?` — attention, ça dépasse en bas de la page ${over.join(', ')}`:'';
-    const blob=new Blob([out],{type:'application/pdf'});
-    if(dl){try{await dl.save({filename:name,data:blob});status('PDF enregistré : '+name+warn,4500)}
-      catch(e){status(e&&e.code==='declined'?'Enregistrement annulé':'Enregistrement impossible ici ('+(e.code||e.message)+')',4500)}}
-    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();status('PDF enregistré : '+name+warn,4500)}
-  }catch(e){status('Erreur : '+(e.message||e),6000)}
-  bt.disabled=false;
-});
-addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();$('#save').click()}});
-
-/* ---------- exemple fictif chargé au démarrage ---------- */
-(async()=>{
-  try{
-    const{PDFDocument,StandardFonts,rgb}=PDFLib;const d=await PDFDocument.create();const p=d.addPage([595,842]);
-    const h=await d.embedFont(StandardFonts.Helvetica),hb=await d.embedFont(StandardFonts.HelveticaBold),ink=rgb(.1,.1,.12);
-    p.drawRectangle({x:0,y:762,width:595,height:80,color:rgb(.09,.1,.12)});
-    p.drawText('ATTESTATION DE STAGE',{x:50,y:793,size:22,font:hb,color:rgb(1,1,1)});
-    p.drawText('Document d\'exemple — ouvre ton propre PDF avec le bouton en haut.',{x:50,y:720,size:10,font:h,color:rgb(.45,.45,.5)});
-    p.drawText('Nom : Jean Dupont\nEntreprise : Société Exemple SAS\nPériode : du 1er septembre au 31 décembre 2026',{x:50,y:680,size:12,font:h,color:ink,lineHeight:16});
-    p.drawText('Missions réalisées',{x:50,y:610,size:14,font:hb,color:ink});
-    p.drawText('Le stagiaire a conçu une plateforme interne de suivi des modèles de langage, avec un tableau de bord des coûts et des performances. Il a travaillé en autonomie, en lien avec l\'équipe produit, et a présenté ses résultats lors de la revue de fin de projet.',{x:50,y:588,size:12,font:h,color:ink,lineHeight:16,maxWidth:495});
-    p.drawText('Appréciation',{x:50,y:500,size:14,font:hb,color:ink});
-    p.drawText('Travail sérieux, rigoureux et bien documenté. Très bonne intégration dans l\'équipe.',{x:50,y:478,size:12,font:h,color:ink,lineHeight:16,maxWidth:495});
-    p.drawText('Fait à Vélizy-Villacoublay, le 2 décembre 2026.',{x:50,y:420,size:12,font:h,color:ink});
-    p.drawText('Signature du responsable',{x:350,y:370,size:11,font:h,color:ink});
-    p.drawLine({start:{x:350,y:320},end:{x:545,y:320},thickness:.8,color:rgb(.6,.6,.65)});
-    if(!bytes)await openBytes(await d.save(),'exemple.pdf');
-  }catch(e){$('#fn').textContent='Aucun fichier';status('Ouvre un PDF pour commencer',3000)}
-})();
-}
-</script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+  <script src="https://unpkg.com/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>
